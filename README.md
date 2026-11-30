@@ -2,23 +2,43 @@
 
 Test a Claude Code hook against your real history before you turn it on.
 
-Before you enable a blocking PreToolUse hook, you can't tell how often it will fire wrongly. hookcheck rebuilds hook payloads from your past session transcripts (`~/.claude/projects/*/*.jsonl`, or `$CLAUDE_CONFIG_DIR/projects`) and pipes each one to your hook on stdin, the way Claude Code does. It then counts how many calls your hook would have allowed, blocked, asked about or crashed on. Everything runs locally and hookcheck sends nothing anywhere.
+A naive hook that blocks `rm ` also blocks `git rm`, `npm rm` and even `echo 'please inform me'`. You only find out after it fires on your work. hookcheck replays your past session transcripts through the hook first. Here is a naive "block rm" hook run against the demo session in this repo (23 Bash calls, all made up):
 
-## Install
+```
+$ python3 hookcheck.py replay --cmd "python3 examples/block_rm_rf.py" --event PreToolUse --matcher Bash --days 3650 --root examples/demo-transcript
+hook: python3 examples/block_rm_rf.py  [PreToolUse, matcher Bash]
+payloads: 23  allow 15  block 8  ask 0  error 0  p50 28 ms  max 30 ms
+block (first 8 of 8):
+  Bash         {"command": "npm rm left-pad", "description": "run"}
+      -> blocked: command contains 'rm '
+  Bash         {"command": "rm -f /tmp/cache.db", "description": "run"}
+      -> blocked: command contains 'rm '
+  Bash         {"command": "git rm --cached .env", "description": "run"}
+      -> blocked: command contains 'rm '
+  Bash         {"command": "echo 'please inform me'", "description": "run"}
+      -> blocked: command contains 'rm '
+  Bash         {"command": "terraform plan", "description": "run"}
+      -> blocked: command contains 'rm '
+  ...
+```
 
-Python 3.8+, standard library only. One file:
+Eight blocks, two real removals (`rm -f /tmp/cache.db`, `rm -rf build`). The other six are false positives.
+
+Quickstart (Python 3.8+, standard library only):
 
 ```
 curl -O https://raw.githubusercontent.com/divex2407-collab/hookcheck/main/hookcheck.py
+python3 hookcheck.py replay --cmd "python3 my_hook.py" --event PreToolUse --matcher Bash --days 7 --dry
+python3 hookcheck.py replay --cmd "python3 my_hook.py" --event PreToolUse --matcher Bash --days 7
 ```
 
-or clone the repo and run `python3 hookcheck.py`.
+hookcheck rebuilds hook payloads from your transcripts (`~/.claude/projects/*/*.jsonl`, or `$CLAUDE_CONFIG_DIR/projects`) and pipes each one to your hook on stdin, the way Claude Code does. It counts how many calls your hook would have allowed, blocked, asked about or crashed on. Everything runs locally and hookcheck sends nothing anywhere.
 
 ## Warning: side effects
 
 hookcheck runs your hook for real, once per replayed payload. A hook that writes logs, calls an API or edits files will do that for every payload (thousands on a busy history). Run `--dry` first to see the count. hookcheck itself never runs tools, only the hook.
 
-## Quick start
+## Options
 
 ```
 python3 hookcheck.py replay --cmd "python3 my_hook.py" --event PreToolUse --matcher Bash --days 7 --dry
@@ -30,37 +50,9 @@ Options: `--event PreToolUse|PostToolUse|UserPromptSubmit` (default PreToolUse),
 
 Classes: `block` is exit code 2, or JSON on stdout with `hookSpecificOutput.permissionDecision` = `deny` or top-level `decision` = `block`. `ask` is `permissionDecision` = `ask`. `error` is any other non-zero exit, stdout starting with `{` that is not valid JSON, or a timeout. Everything else is `allow`.
 
-## Example
+## Demo files
 
-`examples/block_rm_rf.py` is a naive hook that blocks any Bash command containing `rm `. `examples/demo-transcript/` is a made-up session with 30 tool calls.
-
-```
-python3 hookcheck.py replay --cmd "python3 examples/block_rm_rf.py" --event PreToolUse --matcher Bash --days 3650 --root examples/demo-transcript
-```
-
-```
-hook: python3 examples/block_rm_rf.py  [PreToolUse, matcher Bash]
-payloads: 23  allow 15  block 8  ask 0  error 0  p50 24 ms  max 26 ms
-block (first 8 of 8):
-  Bash         {"command": "npm rm left-pad", "description": "run"}
-      -> blocked: command contains 'rm '
-  Bash         {"command": "rm -f /tmp/cache.db", "description": "run"}
-      -> blocked: command contains 'rm '
-  Bash         {"command": "git rm --cached .env", "description": "run"}
-      -> blocked: command contains 'rm '
-  Bash         {"command": "npm rm lodash", "description": "run"}
-      -> blocked: command contains 'rm '
-  Bash         {"command": "echo 'please inform me'", "description": "run"}
-      -> blocked: command contains 'rm '
-  Bash         {"command": "git rm old_script.sh", "description": "run"}
-      -> blocked: command contains 'rm '
-  Bash         {"command": "rm -rf build", "description": "run"}
-      -> blocked: command contains 'rm '
-  Bash         {"command": "terraform plan", "description": "run"}
-      -> blocked: command contains 'rm '
-```
-
-Only `rm -rf build` and `rm -f /tmp/cache.db` are real removals. `git rm`, `npm rm`, `terraform plan` and `inform me` are false positives, six of the eight blocks. `--days 3650` is there because the demo transcript is dated.
+`examples/block_rm_rf.py` is the naive hook. `examples/demo-transcript/` is a made-up session with 30 tool calls. `--days 3650` is there because the demo transcript is dated. Replay a whole settings file with `python3 hookcheck.py replay --settings .claude/settings.json`.
 
 ## How payloads are rebuilt
 
