@@ -1,5 +1,7 @@
 # hookcheck
 
+[![test](https://github.com/divex2407-collab/hookcheck/actions/workflows/test.yml/badge.svg)](https://github.com/divex2407-collab/hookcheck/actions/workflows/test.yml)
+
 Test a Claude Code hook against your real history before you turn it on.
 
 A naive hook that blocks `rm ` also blocks `git rm`, `npm rm` and even `echo 'please inform me'`. You only find out after it fires on your work. hookcheck replays your past session transcripts through the hook first. Here is a naive "block rm" hook run against the demo session in this repo (23 Bash calls, all made up):
