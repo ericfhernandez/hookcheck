@@ -1,6 +1,6 @@
 # hookcheck
 
-[![test](https://github.com/divex2407-collab/hookcheck/actions/workflows/test.yml/badge.svg)](https://github.com/divex2407-collab/hookcheck/actions/workflows/test.yml)
+[![test](https://github.com/ericfhernandez/hookcheck/actions/workflows/test.yml/badge.svg)](https://github.com/ericfhernandez/hookcheck/actions/workflows/test.yml)
 
 Test a Claude Code hook against your real history before you turn it on.
 
@@ -29,7 +29,7 @@ Eight blocks, two real removals (`rm -f /tmp/cache.db`, `rm -rf build`). The oth
 Quickstart (Python 3.8+, standard library only):
 
 ```
-curl -O https://raw.githubusercontent.com/divex2407-collab/hookcheck/main/hookcheck.py
+curl -O https://raw.githubusercontent.com/ericfhernandez/hookcheck/main/hookcheck.py
 python3 hookcheck.py replay --cmd "python3 my_hook.py" --event PreToolUse --matcher Bash --days 7 --dry
 python3 hookcheck.py replay --cmd "python3 my_hook.py" --event PreToolUse --matcher Bash --days 7
 ```
